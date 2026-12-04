@@ -14,3 +14,5 @@
 - [x] Verify Resend accepted a live applicant email — successful sample and sent mark confirmed; inbox arrival was not independently verified
 - [x] Add admin management and learner playback for programme-, subject-, and topic-based tutorial videos
 - [x] Improve quiz explanations with separate, ordered choice rationales and a highlighted correct-answer explanation
+- [x] Repair tutorial-video thumbnails for Google Drive and add a safe broken-image fallback
+- [x] Allow admins to create and select topics directly in the tutorial video editor

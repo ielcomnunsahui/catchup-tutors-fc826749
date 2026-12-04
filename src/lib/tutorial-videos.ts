@@ -16,6 +16,22 @@ function allowedHttpsUrl(raw: string) {
   }
 }
 
+function driveThumbnailUrl(id: string) {
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w640`;
+}
+
+function normalizeThumbnailUrl(raw: string | null | undefined) {
+  if (!raw?.trim()) return null;
+  const url = allowedHttpsUrl(raw);
+  if (!url) return null;
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  if (host === "drive.google.com" || host === "docs.google.com") {
+    const id = url.pathname.match(/\/file\/d\/([A-Za-z0-9_-]+)/)?.[1] ?? url.searchParams.get("id");
+    return id && /^[A-Za-z0-9_-]{6,}$/.test(id) ? driveThumbnailUrl(id) : null;
+  }
+  return url.toString();
+}
+
 /** Recognizes common hosted lesson links and rejects unsupported or insecure URLs. */
 export function parseVideoSource(raw: string): ParsedVideoSource | null {
   const url = allowedHttpsUrl(raw);
@@ -44,13 +60,30 @@ export function parseVideoSource(raw: string): ParsedVideoSource | null {
   if (host === "drive.google.com" || host === "docs.google.com") {
     const id = url.pathname.match(/\/file\/d\/([A-Za-z0-9_-]+)/)?.[1] ?? url.searchParams.get("id");
     if (!id || !/^[A-Za-z0-9_-]{6,}$/.test(id)) return null;
-    return { provider: "drive", providerId: id, url: url.toString(), thumbnailUrl: null };
+    return { provider: "drive", providerId: id, url: url.toString(), thumbnailUrl: driveThumbnailUrl(id) };
   }
 
   if (/\.(mp4|webm|ogg|mov)(?:$)/i.test(url.pathname)) {
     return { provider: "direct", providerId: url.toString(), url: url.toString(), thumbnailUrl: null };
   }
 
+  return null;
+}
+
+/** Returns a browser-displayable thumbnail, converting Drive preview links into image URLs. */
+export function videoThumbnailUrl(video: {
+  provider: string;
+  provider_id: string;
+  thumbnail_url: string | null;
+}) {
+  const customThumbnail = normalizeThumbnailUrl(video.thumbnail_url);
+  if (customThumbnail) return customThumbnail;
+  if (video.provider === "youtube" && /^[A-Za-z0-9_-]{6,20}$/.test(video.provider_id)) {
+    return `https://img.youtube.com/vi/${video.provider_id}/hqdefault.jpg`;
+  }
+  if (video.provider === "drive" && /^[A-Za-z0-9_-]{6,}$/.test(video.provider_id)) {
+    return driveThumbnailUrl(video.provider_id);
+  }
   return null;
 }
 
