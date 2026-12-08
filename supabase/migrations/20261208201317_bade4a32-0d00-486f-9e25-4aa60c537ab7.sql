@@ -1,0 +1,10 @@
+REVOKE ALL ON FUNCTION public.is_referral_code_active(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.apply_referral_code(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_my_referral_summary() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.create_external_referral_code(text, text, text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_admin_referral_report() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.is_referral_code_active(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.apply_referral_code(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_referral_summary() TO service_role;
+GRANT EXECUTE ON FUNCTION public.create_external_referral_code(text, text, text, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_admin_referral_report() TO service_role;

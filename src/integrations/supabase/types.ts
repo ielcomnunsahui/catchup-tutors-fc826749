@@ -994,6 +994,127 @@ export type Database = {
         }
         Relationships: []
       }
+      referral_codes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          external_email: string | null
+          external_name: string | null
+          external_phone: string | null
+          id: string
+          is_active: boolean
+          notes: string | null
+          organization: string | null
+          owner_type: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          external_email?: string | null
+          external_name?: string | null
+          external_phone?: string | null
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          organization?: string | null
+          owner_type: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          external_email?: string | null
+          external_name?: string | null
+          external_phone?: string | null
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          organization?: string | null
+          owner_type?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      referral_conversions: {
+        Row: {
+          conversion_id: string
+          conversion_type: string
+          created_at: string
+          id: string
+          paid_at: string
+          referral_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversion_id: string
+          conversion_type: string
+          created_at?: string
+          id?: string
+          paid_at?: string
+          referral_id: string
+          updated_at?: string
+        }
+        Update: {
+          conversion_id?: string
+          conversion_type?: string
+          created_at?: string
+          id?: string
+          paid_at?: string
+          referral_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_conversions_referral_id_fkey"
+            columns: ["referral_id"]
+            isOneToOne: false
+            referencedRelation: "referrals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referrals: {
+        Row: {
+          created_at: string
+          id: string
+          referral_code_id: string
+          referred_user_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          referral_code_id: string
+          referred_user_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          referral_code_id?: string
+          referred_user_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrals_referral_code_id_fkey"
+            columns: ["referral_code_id"]
+            isOneToOne: false
+            referencedRelation: "referral_codes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       resources: {
         Row: {
           access_level: Database["public"]["Enums"]["access_level"]
@@ -1859,7 +1980,49 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_referral_code: { Args: { p_code: string }; Returns: boolean }
+      create_external_referral_code: {
+        Args: {
+          p_email?: string
+          p_full_name: string
+          p_notes?: string
+          p_organization?: string
+          p_phone?: string
+        }
+        Returns: string
+      }
+      create_user_referral_code: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
+      get_admin_referral_report: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          code: string
+          created_at: string
+          email: string
+          id: string
+          is_active: boolean
+          notes: string
+          organization: string
+          owner_name: string
+          owner_type: string
+          paid_conversion_count: number
+          paid_referral_count: number
+          phone: string
+          signup_count: number
+        }[]
+      }
       get_enrolment_ref: { Args: { _id: string }; Returns: string }
+      get_my_referral_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          code: string
+          paid_conversions: number
+          paid_referrals: number
+          signups: number
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1868,6 +2031,7 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_referral_code_active: { Args: { p_code: string }; Returns: boolean }
     }
     Enums: {
       access_level: "free" | "premium"
