@@ -1980,14 +1980,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      apply_referral_code: { Args: { p_code: string }; Returns: boolean }
+      apply_referral_code: {
+        Args: { p_code: string; p_user_id: string }
+        Returns: boolean
+      }
       create_external_referral_code: {
         Args: {
-          p_email?: string
+          p_created_by: string
+          p_email: string
           p_full_name: string
-          p_notes?: string
-          p_organization?: string
-          p_phone?: string
+          p_notes: string
+          p_organization: string
+          p_phone: string
         }
         Returns: string
       }
@@ -2015,7 +2019,7 @@ export type Database = {
       }
       get_enrolment_ref: { Args: { _id: string }; Returns: string }
       get_my_referral_summary: {
-        Args: Record<PropertyKey, never>
+        Args: { p_user_id: string }
         Returns: {
           code: string
           paid_conversions: number

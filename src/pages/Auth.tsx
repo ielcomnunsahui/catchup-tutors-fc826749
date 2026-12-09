@@ -1,5 +1,5 @@
-import { Link, useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { ArrowLeft, Eye, EyeOff, GraduationCap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,6 +7,7 @@ import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Seo } from "@/components/site-shell";
 import logo from "@/assets/catchup-logo.png";
+import { normalizeReferralCode, PENDING_REFERRAL_KEY, validateReferralCode } from "@/lib/referrals";
 
 function GoogleIcon() {
   return (
@@ -26,12 +27,24 @@ const schema = z.object({
 });
 
 export default function Auth() {
-  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
+  const [searchParams] = useSearchParams();
+  const [mode, setMode] = useState<"login" | "register" | "forgot">(() => searchParams.get("mode") === "register" || searchParams.has("ref") ? "register" : "login");
+  const [referralCode, setReferralCode] = useState(() => normalizeReferralCode(searchParams.get("ref")));
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [googleBusy, setGoogleBusy] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const fromLink = searchParams.get("ref");
+    if (fromLink) {
+      setReferralCode(normalizeReferralCode(fromLink));
+      setMode("register");
+    } else if (searchParams.get("mode") === "register") {
+      setMode("register");
+    }
+  }, [searchParams]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -53,6 +66,20 @@ export default function Auth() {
     });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message || "Check your details."); return; }
     setBusy(true);
+    const code = mode === "register" ? normalizeReferralCode(referralCode) : "";
+    if (mode === "register" && code) {
+      try {
+        if (!(await validateReferralCode(code))) {
+          setMessage("That referral code was not found or is no longer active.");
+          setBusy(false);
+          return;
+        }
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "We could not check that referral code. Try again or remove it to continue.");
+        setBusy(false);
+        return;
+      }
+    }
     if (mode === "login") {
       const { data: signIn, error } = await supabase.auth.signInWithPassword({ email: parsed.data.email, password: parsed.data.password });
       if (error) setMessage(error.message);
@@ -75,14 +102,18 @@ export default function Auth() {
         }
       }
     } else {
+      localStorage.removeItem(PENDING_REFERRAL_KEY);
       const { data, error } = await supabase.auth.signUp({
         email: parsed.data.email, password: parsed.data.password,
-        options: { emailRedirectTo: `${window.location.origin}/dashboard`, data: { full_name: parsed.data.name } },
+        options: {
+          emailRedirectTo: `${window.location.origin}/dashboard`,
+          data: { full_name: parsed.data.name, ...(code ? { referral_code: code } : {}) },
+        },
       });
       if (error) setMessage(error.message);
       else if (data.user) {
         // Profile + default 'student' role are created automatically by the on_auth_user_created trigger.
-        setMessage("Check your email to verify your account, then sign in.");
+        setMessage(code ? "Check your email to verify your account. Your referral code was included." : "Check your email to verify your account, then sign in.");
       }
     }
     setBusy(false);
@@ -92,6 +123,17 @@ export default function Auth() {
     setMessage("");
     setGoogleBusy(true);
     try {
+      if (mode === "register") {
+        const code = normalizeReferralCode(referralCode);
+        if (code && !(await validateReferralCode(code))) {
+          setMessage("That referral code was not found or is no longer active.");
+          return;
+        }
+        if (code) localStorage.setItem(PENDING_REFERRAL_KEY, code);
+        else localStorage.removeItem(PENDING_REFERRAL_KEY);
+      } else {
+        localStorage.removeItem(PENDING_REFERRAL_KEY);
+      }
       const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/dashboard`, extraParams: { prompt: "select_account" } });
       if (result.error) setMessage(result.error.message || "Google sign-in could not be started. Please try again.");
     } catch (err) {
@@ -131,6 +173,20 @@ export default function Auth() {
             {mode === "register" && (
               <label className="grid gap-2 text-sm font-semibold">Full name
                 <input name="name" required minLength={2} maxLength={100} className="h-12 rounded-xl border bg-card px-4" />
+              </label>
+            )}
+            {mode === "register" && (
+              <label className="grid gap-2 text-sm font-semibold">Referral code <span className="font-normal text-muted-foreground">(optional)</span>
+                <input
+                  name="referralCode"
+                  value={referralCode}
+                  onChange={(event) => setReferralCode(normalizeReferralCode(event.target.value))}
+                  autoCapitalize="characters"
+                  maxLength={24}
+                  placeholder="CUT-8F29A1"
+                  className="h-12 rounded-xl border bg-card px-4 font-mono uppercase"
+                />
+                <span className="text-xs font-normal text-muted-foreground">Have an invite link? Its code is already filled in.</span>
               </label>
             )}
             <label className="grid gap-2 text-sm font-semibold">Email
