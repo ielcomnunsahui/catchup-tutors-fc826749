@@ -17,6 +17,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { StudentAttendance } from "@/components/attendance-panel";
+import { ReferralInviteCard } from "@/components/referral-invite-card";
 import { ApplicationStatus } from "@/components/tutor/application-status";
 import ErrorBoundary from "@/components/error-boundary";
 import { KpiSkeleton, ListSkeleton, CardGridSkeleton } from "@/components/skeletons";
@@ -111,6 +112,7 @@ export default function Dashboard() {
       />
     ) : null,
     overview: (
+      <div className="space-y-6">
       <OverviewSection
         firstName={firstName}
         loading={bookings.isLoading || activity.isLoading}
@@ -122,6 +124,8 @@ export default function Dashboard() {
         attempts={attempts.data ?? []}
         onNavigate={setSection}
       />
+      <ReferralInviteCard userId={userId} />
+      </div>
     ),
     sessions: <SessionsSection loading={bookings.isLoading} upcoming={upcoming} past={past} />,
     attendance: <StudentAttendance userId={userId} />,

@@ -29,6 +29,7 @@ import SettingsTab from "@/components/admin/settings-tab";
 import StudentsTab from "@/components/admin/students-tab";
 import TutorApplicationsTab from "@/components/admin/tutor-applications-tab";
 import ApplicantEmailsTab from "@/components/admin/applicant-emails-tab";
+import ReferralsTab from "@/components/admin/referrals-tab";
 import TopicQuestionsTab from "@/components/admin/topic-questions-tab";
 import AttendanceTab from "@/components/admin/attendance-tab";
 import TutorialVideosTab from "@/components/admin/tutorial-videos-tab";
@@ -104,6 +105,7 @@ function AdminBody() {
     students: <StudentsTab />,
     "tutor-apps": <TutorApplicationsTab onEmail={() => setSection("applicant-emails")} />,
     "applicant-emails": <ApplicantEmailsTab onBack={() => setSection("tutor-apps")} />,
+    referrals: <ReferralsTab />,
     attendance: <AttendanceTab />,
     programs: <ProgramsTab />,
     subjects: <SubjectsTab />,

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Settings, LayoutDashboard, GraduationCap, BookOpen, FolderTree, FileText, ClipboardList,
   Users, UserCheck, CalendarDays, CalendarCheck, Brain, Layers3, Search, Command as CommandIcon, Flag,
-  ChevronRight, PanelLeftClose, PanelLeft, Mail, Video,
+  ChevronRight, PanelLeftClose, PanelLeft, Mail, Video, Gift,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export type AdminSectionId =
-  | "overview" | "registrations" | "students" | "tutor-apps" | "applicant-emails" | "attendance"
+  | "overview" | "registrations" | "students" | "tutor-apps" | "applicant-emails" | "referrals" | "attendance"
   | "programs" | "subjects" | "topics" | "resources" | "videos"
   | "topic-questions" | "past-papers" | "quiz" | "ng-questions" | "sat-questions" | "enrolments" | "settings";
 
@@ -40,6 +40,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       { id: "enrolments", label: "Programme enrolments", icon: ClipboardList, description: "Sign-ups for the fixed-price exam programmes" },
       { id: "tutor-apps", label: "Tutor applications", icon: UserCheck, description: "Review, approve or decline tutors" },
       { id: "applicant-emails", label: "Applicant emails", icon: Mail, description: "Send application updates to selected tutor applicants" },
+      { id: "referrals", label: "Referrals", icon: Gift, description: "Referral codes, sign-ups, paid conversions and leaderboard" },
       { id: "attendance", label: "Attendance", icon: CalendarCheck, description: "Session marks and discrepancies" },
     ],
   },

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CreditCard, Crown, ExternalLink, Loader2, Save, ShieldAlert } from "lucide-react";
+import { Check, Copy, CreditCard, Crown, ExternalLink, Loader2, Save, ShieldAlert, Webhook } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
+import { paystackWebhookUrl } from "@/lib/paystack-webhook";
 
 type PaystackSettings = { public_key: string; enabled: boolean; currency: string };
 
@@ -98,6 +99,8 @@ export default function SettingsTab() {
             <Input value={settings.currency} onChange={(e) => setSettings({ ...settings, currency: e.target.value.toUpperCase() })} className="max-w-[140px]" />
           </div>
 
+          <PaystackWebhookSection />
+
           <div className="flex items-center justify-between rounded-xl border p-4">
             <div>
               <p className="text-sm font-semibold">Enable checkout on the pricing page</p>
@@ -137,8 +140,61 @@ export default function SettingsTab() {
           <li>We initialise a Paystack transaction for the plan price in Naira.</li>
           <li>Paystack returns the student to <b>/payment/callback</b>.</li>
           <li>We verify the reference, record the payment and activate their premium subscription.</li>
+          <li>Paystack also posts the same payment to the webhook URL above, so access is granted even if the student closes the tab before returning.</li>
         </ol>
       </section>
+    </div>
+  );
+}
+
+function PaystackWebhookSection() {
+  const webhookUrl = paystackWebhookUrl(import.meta.env.VITE_SUPABASE_URL);
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(webhookUrl);
+      setCopied(true);
+      toast.success("Webhook URL copied");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Your browser blocked copying. Select the URL above and copy it manually.");
+    }
+  };
+
+  return (
+    <div className="rounded-xl border bg-muted/40 p-4">
+      <div className="flex items-start gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Webhook className="size-4" />
+        </div>
+        <div className="flex-1">
+          <p className="text-sm font-semibold">Webhook URL</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Paste this into the <b>Live Webhook URL</b> and <b>Test Webhook URL</b> fields in Paystack so
+            enrolments, bookings and subscriptions activate even when a student closes the tab before returning.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-start gap-2">
+        <p className="min-w-[260px] flex-1 select-all rounded-lg border bg-background px-3 py-2 font-mono text-xs break-all">
+          {webhookUrl}
+        </p>
+        <Button type="button" variant="outline" size="sm" onClick={copy} className="shrink-0">
+          {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy URL"}
+        </Button>
+        <Button variant="ghost" size="sm" asChild className="shrink-0">
+          <a href="https://dashboard.paystack.com/#/settings/developers" target="_blank" rel="noopener">
+            <ExternalLink /> Paystack dashboard
+          </a>
+        </Button>
+      </div>
+
+      <p className="mt-2 text-xs text-muted-foreground">
+        Send the <b>charge.success</b> event only. The endpoint ignores every other event and rejects requests
+        whose Paystack signature does not match your secret key.
+      </p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { ReferralInviteCard } from "@/components/referral-invite-card";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -243,6 +244,8 @@ export default function TutorDashboard() {
             {profile && <AvailabilityGrid tutorId={profile.id} slots={slots} onSaved={setSlots} />}
           </TabsContent>
         </Tabs>
+
+        {profile && <ReferralInviteCard userId={(profile as any).user_id ?? null} />}
       </main>
     </div>
   );

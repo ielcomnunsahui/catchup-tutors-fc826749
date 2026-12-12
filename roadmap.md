@@ -16,3 +16,5 @@
 - [x] Improve quiz explanations with separate, ordered choice rationales and a highlighted correct-answer explanation
 - [x] Repair tutorial-video thumbnails for Google Drive and add a safe broken-image fallback
 - [x] Allow admins to create and select topics directly in the tutorial video editor
+
+- [x] Referral system wired: admin Referrals section, invite card on student and tutor dashboards
