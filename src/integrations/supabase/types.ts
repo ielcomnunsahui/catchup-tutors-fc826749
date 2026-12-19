@@ -2027,6 +2027,10 @@ export type Database = {
           signups: number
         }[]
       }
+      get_tutorial_video_catalogue: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

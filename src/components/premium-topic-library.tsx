@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CardGridSkeleton } from "@/components/skeletons";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import { parseVideoSource, videoEmbedSource, videoSourceUrl, videoThumbnailUrl } from "@/lib/tutorial-videos";
 
 type TutorialVideo = {
@@ -17,9 +18,10 @@ type TutorialVideo = {
   program_id: string;
   subject_id: string;
   topic_id: string | null;
-  provider: string;
-  provider_id: string;
-  provider_url: string | null;
+  provider?: string;
+  provider_id?: string;
+  provider_url?: string | null;
+  can_watch: boolean;
   thumbnail_url: string | null;
   duration_seconds: number | null;
   access_level: "free" | "premium";
@@ -30,7 +32,7 @@ const ALL = "__all__";
 
 function LibraryVideoThumbnail({ video }: { video: TutorialVideo }) {
   const [failed, setFailed] = useState(false);
-  const src = videoThumbnailUrl(video);
+  const src = videoThumbnailUrl({ provider: "", provider_id: "", thumbnail_url: video.thumbnail_url });
 
   if (!src || failed) {
     return (
@@ -59,12 +61,13 @@ export default function PremiumTopicLibrary({ unlocked, ctaLabel }: { unlocked: 
   const [subjectId, setSubjectId] = useState(ALL);
   const [topicId, setTopicId] = useState(ALL);
   const [activeVideo, setActiveVideo] = useState<TutorialVideo | null>(null);
+  const [openingVideo, setOpeningVideo] = useState<string | null>(null);
 
   const library = useQuery({
-    queryKey: ["tutorial-video-library"],
+    queryKey: ["tutorial-video-library", unlocked],
     queryFn: async () => {
       const [videoResult, programmeResult, subjectResult, topicResult] = await Promise.all([
-        supabase.from("videos").select("*").eq("is_published", true).order("created_at", { ascending: false }).limit(200),
+        supabase.functions.invoke("tutorial-catalogue", { body: {} }),
         supabase.from("programs").select("id,name"),
         supabase.from("subjects").select("id,name,program_id"),
         supabase.from("topics").select("id,name,subject_id"),
@@ -72,7 +75,7 @@ export default function PremiumTopicLibrary({ unlocked, ctaLabel }: { unlocked: 
       const error = videoResult.error ?? programmeResult.error ?? subjectResult.error ?? topicResult.error;
       if (error) throw error;
       return {
-        videos: (videoResult.data ?? []) as TutorialVideo[],
+        videos: (videoResult.data?.videos ?? []) as TutorialVideo[],
         programmes: (programmeResult.data ?? []) as NamedRecord[],
         subjects: (subjectResult.data ?? []) as NamedRecord[],
         topics: (topicResult.data ?? []) as NamedRecord[],
@@ -105,7 +108,25 @@ export default function PremiumTopicLibrary({ unlocked, ctaLabel }: { unlocked: 
     setTopicId(ALL);
   };
 
-  const activeSource = activeVideo ? parseVideoSource(videoSourceUrl(activeVideo)) : null;
+  const watchLesson = async (video: TutorialVideo) => {
+    setOpeningVideo(video.id);
+    try {
+      const { data, error } = await supabase.from("videos").select("*").eq("id", video.id).eq("is_published", true).maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        toast.error("This lesson requires an active subscription. Please sign in or check your plan.");
+        await library.refetch();
+        return;
+      }
+      setActiveVideo({ ...video, ...data });
+    } catch {
+      toast.error("This lesson could not be opened. Please try again.");
+    } finally {
+      setOpeningVideo(null);
+    }
+  };
+  const activeSource = activeVideo?.provider && activeVideo.provider_id
+    ? parseVideoSource(videoSourceUrl({ provider: activeVideo.provider, provider_id: activeVideo.provider_id, provider_url: activeVideo.provider_url ?? null })) : null;
   const activeEmbed = activeSource ? videoEmbedSource(activeSource) : null;
 
   return (
@@ -161,7 +182,7 @@ export default function PremiumTopicLibrary({ unlocked, ctaLabel }: { unlocked: 
       ) : (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {videos.map((video) => {
-            const locked = video.access_level === "premium" && !unlocked;
+            const locked = !video.can_watch;
             const programme = data?.programmes.find((item) => item.id === video.program_id)?.name;
             const subject = data?.subjects.find((item) => item.id === video.subject_id)?.name;
             const topic = data?.topics.find((item) => item.id === video.topic_id)?.name;
@@ -188,8 +209,8 @@ export default function PremiumTopicLibrary({ unlocked, ctaLabel }: { unlocked: 
                       <Link to="/pricing"><LockKeyhole className="size-4" /> {ctaLabel}</Link>
                     </Button>
                   ) : (
-                    <Button size="sm" className="mt-auto pt-2" onClick={() => setActiveVideo(video)}>
-                      <PlayCircle className="size-4" /> Watch lesson
+                    <Button size="sm" className="mt-auto pt-2" disabled={openingVideo !== null} onClick={() => watchLesson(video)}>
+                      <PlayCircle className="size-4" /> {openingVideo === video.id ? "Opening lesson…" : "Watch lesson"}
                     </Button>
                   )}
                 </div>
