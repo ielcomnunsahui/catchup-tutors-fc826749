@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TutorAttendance } from "@/components/attendance-panel";
+import { StudentBriefs } from "@/components/tutor/student-briefs";
 import ErrorBoundary from "@/components/error-boundary";
 import { KpiSkeleton } from "@/components/skeletons";
 import { cn } from "@/lib/utils";
@@ -163,6 +164,7 @@ export default function TutorDashboard() {
           <TabsList className="flex w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="sessions">Sessions</TabsTrigger>
             <TabsTrigger value="students">My students</TabsTrigger>
+            <TabsTrigger value="briefs">Pre-session summaries</TabsTrigger>
             <TabsTrigger value="attendance">Attendance</TabsTrigger>
             <TabsTrigger value="profile">My profile</TabsTrigger>
             <TabsTrigger value="availability">My availability</TabsTrigger>
@@ -228,6 +230,12 @@ export default function TutorDashboard() {
                 </ul>
               )}
             </section>
+          </TabsContent>
+
+          <TabsContent value="briefs" className="mt-6">
+            <ErrorBoundary title="Summaries could not load" compact>
+              <StudentBriefs tutorId={profile?.id ?? null} />
+            </ErrorBoundary>
           </TabsContent>
 
           <TabsContent value="attendance" className="mt-6">

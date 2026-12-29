@@ -18,6 +18,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { StudentAttendance } from "@/components/attendance-panel";
 import { ReferralInviteCard } from "@/components/referral-invite-card";
+import { TopicMasteryPanel } from "@/components/student/topic-mastery-panel";
+import { QuizSharingCard } from "@/components/student/quiz-sharing-card";
+import { AiTutor } from "@/components/ai-tutor";
 import { ApplicationStatus } from "@/components/tutor/application-status";
 import ErrorBoundary from "@/components/error-boundary";
 import { KpiSkeleton, ListSkeleton, CardGridSkeleton } from "@/components/skeletons";
@@ -130,7 +133,7 @@ export default function Dashboard() {
     sessions: <SessionsSection loading={bookings.isLoading} upcoming={upcoming} past={past} />,
     attendance: <StudentAttendance userId={userId} />,
     library: <LibrarySection userId={userId} />,
-    quiz: <QuizSection loading={attempts.isLoading} attempts={attempts.data ?? []} />,
+    quiz: <QuizSection loading={attempts.isLoading} attempts={attempts.data ?? []} userId={userId} />,
     premium: <PremiumSection userId={userId} />,
     profile: <ProfileSection userId={userId} fallbackName={name} />,
   };
@@ -170,6 +173,7 @@ export default function Dashboard() {
           </ErrorBoundary>
         </div>
       </StudentShell>
+      <AiTutor context={{ page: "dashboard" }} />
     </div>
   );
 }
@@ -466,7 +470,7 @@ function ActivityCard({ row: a }: { row: ActivityRow }) {
 
 /* ------------------------------------------------------------------ Quiz */
 
-function QuizSection({ loading, attempts }: { loading: boolean; attempts: any[] }) {
+function QuizSection({ loading, attempts, userId }: { loading: boolean; attempts: any[]; userId: string | null }) {
   const done = attempts.filter((a) => a.total > 0);
   const avg = done.length ? Math.round(done.reduce((s, a) => s + (a.score / a.total) * 100, 0) / done.length) : 0;
   const best = done.length ? Math.max(...done.map((a) => Math.round((a.score / a.total) * 100))) : 0;
@@ -481,8 +485,16 @@ function QuizSection({ loading, attempts }: { loading: boolean; attempts: any[] 
         </section>
       )}
 
+      <TopicMasteryPanel userId={userId} />
+
+      <QuizSharingCard userId={userId} />
+
       <Panel title="Recent attempts" subtitle="Scores from your practice tests"
-        cta={<Button asChild size="sm"><Link to="/quiz">Start a quiz <ArrowRight className="h-4 w-4" /></Link></Button>}>
+        cta={<div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline"><Link to="/quiz?mode=diagnostic">Diagnostic test</Link></Button>
+          <Button asChild size="sm" variant="outline"><Link to="/quiz?mode=mock">Mock exam</Link></Button>
+          <Button asChild size="sm"><Link to="/quiz">Start a quiz <ArrowRight className="h-4 w-4" /></Link></Button>
+        </div>}>
         {loading ? <ListSkeleton rows={4} className="mt-5" /> : done.length === 0 ? (
           <EmptyState icon={Brain} title="No attempts yet"
             body="Choose an exam, a subject and a number of questions, then see your answers explained." ctaText="Take a quiz" ctaTo="/quiz" />

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Eye, EyeOff, Loader2, Pencil, PlayCircle, Plus, Search, Trash2, Video } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { moveVideo } from "@/lib/video-order";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Loader2, Pencil, PlayCircle, Plus, Search, Trash2, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +33,7 @@ type Draft = {
   url: string;
   thumbnail_url: string;
   duration_minutes: string;
+  sort_order: string;
   access_level: "free" | "premium";
   is_published: boolean;
 };
@@ -49,6 +52,9 @@ function VideoThumbnail({ video }: { video: VideoRow }) {
 }
 
 export default function TutorialVideosTab() {
+  const queryClient = useQueryClient();
+  const [reordering, setReordering] = useState(false);
+  const refreshLibrary = () => queryClient.invalidateQueries({ queryKey: ["tutorial-video-library"] });
   const [programmes, setProgrammes] = useState<ManagedProgramme[]>([]);
   const [subjects, setSubjects] = useState<ManagedSubject[]>([]);
   const [topics, setTopics] = useState<TopicRow[]>([]);
@@ -68,7 +74,7 @@ export default function TutorialVideosTab() {
   const loadVideos = async () => {
     setLoading(true);
     setLoadError(false);
-    const { data, error } = await supabase.from("videos").select("*").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("videos").select("*").order("sort_order").order("created_at").order("id");
     if (error) {
       setRows([]);
       setLoadError(true);
@@ -130,6 +136,7 @@ export default function TutorialVideosTab() {
       url: "",
       thumbnail_url: "",
       duration_minutes: "",
+      sort_order: String(Math.max(0, ...rows.map((row) => row.sort_order)) + 1),
       access_level: "premium",
       is_published: false,
     });
@@ -148,6 +155,7 @@ export default function TutorialVideosTab() {
       url: videoSourceUrl(row),
       thumbnail_url: row.thumbnail_url ?? "",
       duration_minutes: row.duration_seconds ? String(row.duration_seconds / 60) : "",
+      sort_order: String(row.sort_order),
       access_level: row.access_level,
       is_published: row.is_published,
     });
@@ -222,6 +230,12 @@ export default function TutorialVideosTab() {
       return;
     }
 
+    const position = Number(draft.sort_order);
+    if (!Number.isInteger(position) || position < 1) {
+      toast.error("Display order must be a positive whole number, such as 1 or 2.");
+      return;
+    }
+
     setSaving(true);
     const payload = {
       program_id: draft.program_id,
@@ -238,16 +252,44 @@ export default function TutorialVideosTab() {
       is_published: draft.is_published,
     };
     const result = draft.id
-      ? await supabase.from("videos").update(payload).eq("id", draft.id)
-      : await supabase.from("videos").insert(payload);
-    setSaving(false);
-    if (result.error) {
+      ? await supabase.from("videos").update(payload).eq("id", draft.id).select("id").single()
+      : await supabase.from("videos").insert({ ...payload, sort_order: 0 }).select("id").single();
+    if (result.error || !result.data) {
+      setSaving(false);
       toast.error("The video could not be saved. Check the details and try again.");
+      return;
+    }
+    const orderResult = await supabase.rpc("set_video_order", { p_video_id: result.data.id, p_position: position });
+    setSaving(false);
+    void refreshLibrary();
+    if (orderResult.error) {
+      setDraft({ ...draft, id: result.data.id });
+      toast.error("Video saved, but its display order could not be changed. Try Save video again.");
+      void loadVideos();
       return;
     }
     toast.success(draft.id ? "Tutorial video updated." : "Tutorial video added.");
     setDraft(null);
     void loadVideos();
+  };
+
+  const reorder = async (row: VideoRow, position: number) => {
+    if (reordering) return;
+    const previous = rows;
+    setReordering(true);
+    setRows(moveVideo(rows, row.id, position));
+    try {
+      const { error } = await supabase.rpc("set_video_order", { p_video_id: row.id, p_position: position });
+      if (error) throw error;
+      await refreshLibrary();
+      await loadVideos();
+      toast.success("Lesson order updated for learners.");
+    } catch {
+      setRows(previous);
+      toast.error("Lesson order could not be saved. Your previous order has been restored. Try again.");
+    } finally {
+      setReordering(false);
+    }
   };
 
   const togglePublished = async (row: VideoRow) => {
@@ -258,6 +300,7 @@ export default function TutorialVideosTab() {
       setRows((current) => current.map((item) => item.id === row.id ? { ...item, is_published: row.is_published } : item));
       toast.error("The publish setting could not be changed. Try again.");
     } else {
+      void refreshLibrary();
       toast.success(next ? "Video published for learners." : "Video hidden from learners.");
     }
   };
@@ -269,6 +312,7 @@ export default function TutorialVideosTab() {
       toast.error("The video could not be deleted. Try again.");
     } else {
       setRows((current) => current.filter((row) => row.id !== deleting.id));
+      void refreshLibrary();
       toast.success("Tutorial video deleted.");
     }
     setDeleting(null);
@@ -284,7 +328,7 @@ export default function TutorialVideosTab() {
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Add hosted lessons and organise them by programme, subject, and topic.</p>
           </div>
         </div>
-        <Button onClick={beginNew} disabled={catalogueLoading || !subjects.length}><Plus className="size-4" /> Add video</Button>
+        <Button onClick={beginNew} disabled={loading || reordering || catalogueLoading || !subjects.length}><Plus className="size-4" /> Add video</Button>
       </header>
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_220px]">
@@ -305,6 +349,8 @@ export default function TutorialVideosTab() {
         </Select>
       </div>
 
+      <p className="text-sm text-muted-foreground">Lessons appear in this order on Premium. Use the arrows or edit the display order. Numbers are global across programmes; filters keep the same sequence.</p>
+
       {loading ? <ListSkeleton rows={5} /> : loadError ? (
         <div className="rounded-xl border border-dashed p-8 text-center">
           <p className="text-sm text-muted-foreground">Your video list could not be loaded.</p>
@@ -319,7 +365,7 @@ export default function TutorialVideosTab() {
         </div>
       ) : (
         <div className="divide-y rounded-xl border bg-card">
-          {visibleRows.map((row) => {
+          {visibleRows.map((row, index) => {
             const programme = programmes.find((item) => item.id === row.program_id)?.name ?? "Programme";
             const subject = subjects.find((item) => item.id === row.subject_id)?.name ?? "Subject";
             const topic = topics.find((item) => item.id === row.topic_id)?.name;
@@ -328,6 +374,7 @@ export default function TutorialVideosTab() {
                 <VideoThumbnail video={row} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">Order {row.sort_order}</Badge>
                     <h2 className="break-words font-semibold">{row.title}</h2>
                     <Badge variant={row.access_level === "premium" ? "default" : "secondary"}>{row.access_level === "premium" ? "Premium" : "Free"}</Badge>
                     <Badge variant="outline">{row.is_published ? "Published" : "Hidden"}</Badge>
@@ -335,12 +382,14 @@ export default function TutorialVideosTab() {
                   <p className="mt-1 text-sm text-muted-foreground">{programme} · {subject}{topic ? ` · ${topic}` : ""}</p>
                   {row.description && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{row.description}</p>}
                 </div>
-                <div className="flex shrink-0 gap-1">
-                  <Button type="button" variant="ghost" size="icon" aria-label={row.is_published ? "Hide video" : "Publish video"} title={row.is_published ? "Hide video" : "Publish video"} onClick={() => void togglePublished(row)}>
+                <div className="flex shrink-0 flex-wrap gap-1">
+                  <Button type="button" variant="ghost" size="icon" aria-label="Move video up" title="Move video up" disabled={reordering || index === 0} onClick={() => void reorder(row, visibleRows[index - 1].sort_order)}><ArrowUp className="size-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" aria-label="Move video down" title="Move video down" disabled={reordering || index === visibleRows.length - 1} onClick={() => void reorder(row, visibleRows[index + 1].sort_order)}><ArrowDown className="size-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" disabled={reordering} aria-label={row.is_published ? "Hide video" : "Publish video"} title={row.is_published ? "Hide video" : "Publish video"} onClick={() => void togglePublished(row)}>
                     {row.is_published ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </Button>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Edit video" title="Edit video" onClick={() => beginEdit(row)}><Pencil className="size-4" /></Button>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Delete video" title="Delete video" onClick={() => setDeleting(row)}><Trash2 className="size-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" disabled={reordering} aria-label="Edit video" title="Edit video" onClick={() => beginEdit(row)}><Pencil className="size-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" disabled={reordering} aria-label="Delete video" title="Delete video" onClick={() => setDeleting(row)}><Trash2 className="size-4" /></Button>
                 </div>
               </article>
             );
@@ -378,6 +427,7 @@ export default function TutorialVideosTab() {
               }} /></div>
               <div className="space-y-2"><Label htmlFor="video-thumbnail">Thumbnail URL (optional)</Label><Input id="video-thumbnail" type="url" value={draft.thumbnail_url} onChange={(event) => setDraft({ ...draft, thumbnail_url: event.target.value })} /><p className="text-xs text-muted-foreground">For Google Drive thumbnails, share the image as “Anyone with the link.”</p></div>
               <div className="space-y-2"><Label htmlFor="video-duration">Length in minutes (optional)</Label><Input id="video-duration" type="number" min="1" max="1440" step="0.5" value={draft.duration_minutes} onChange={(event) => setDraft({ ...draft, duration_minutes: event.target.value })} /></div>
+              <div className="space-y-2 sm:col-span-2"><Label htmlFor="video-order">Display order</Label><Input id="video-order" type="number" min="1" step="1" value={draft.sort_order} onChange={(event) => setDraft({ ...draft, sort_order: event.target.value })} /><p className="text-xs text-muted-foreground">1 places this lesson first. Other lessons shift automatically; a number beyond the list places it last.</p></div>
               <div className="space-y-2"><Label>Access</Label><Select value={draft.access_level} onValueChange={(value: "free" | "premium") => setDraft({ ...draft, access_level: value })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="free">Free</SelectItem><SelectItem value="premium">Premium</SelectItem></SelectContent></Select></div>
               <div className="flex items-center justify-between rounded-lg border px-3 py-2"><Label htmlFor="video-published">Published for learners</Label><Switch id="video-published" checked={draft.is_published} onCheckedChange={(checked) => setDraft({ ...draft, is_published: checked })} /></div>
             </div>

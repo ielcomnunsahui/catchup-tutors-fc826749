@@ -1,6 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  answeredQuestionIds, buildTopicMastery,
+  type MasteryAttempt, type MasteryQuestion, type TopicMastery,
+} from "@/lib/quiz-mastery";
 
 export type Booking = {
   id: string; preferred_start: string; duration_minutes: number; status: string;
@@ -151,6 +155,36 @@ export function useQuizAttempts(userId: string | null) {
         .limit(25);
       if (error) throw error;
       return (data ?? []) as QuizAttempt[];
+    },
+  });
+}
+
+/** Per-topic strengths and gaps, worked out from the student's own saved answers. */
+export function useTopicMastery(userId: string | null) {
+  return useQuery({
+    queryKey: ["student", "quiz-mastery", userId],
+    enabled: !!userId,
+    queryFn: async (): Promise<TopicMastery[]> => {
+      const { data, error } = await supabase
+        .from("quiz_attempts")
+        .select("answers,completed_at,created_at")
+        .eq("user_id", userId!)
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      const attempts = (data ?? []) as unknown as MasteryAttempt[];
+      const ids = answeredQuestionIds(attempts);
+      const questions: MasteryQuestion[] = [];
+      // Ids go in the request address, so ask in batches to keep it short.
+      for (let i = 0; i < ids.length; i += 100) {
+        const batch = await supabase
+          .from("quiz_questions")
+          .select("id,exam_type,subject_key,topic,domain")
+          .in("id", ids.slice(i, i + 100));
+        if (batch.error) throw batch.error;
+        questions.push(...((batch.data ?? []) as MasteryQuestion[]));
+      }
+      return buildTopicMastery(attempts, questions);
     },
   });
 }

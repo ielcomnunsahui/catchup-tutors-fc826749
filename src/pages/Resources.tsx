@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { usePremium } from "@/hooks/use-premium";
+import { AiTutor } from "@/components/ai-tutor";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchManagedQuestionCatalogue, type ManagedSubject } from "@/lib/past-papers";
@@ -466,6 +467,7 @@ export default function Resources() {
       </section>
 
       <ResourceViewer state={viewer} onClose={() => setViewer(null)} />
+      {!viewer && <AiTutor context={{ page: "resources", exam: program?.name, subject: subject?.name }} />}
     </SiteShell>
   );
 }

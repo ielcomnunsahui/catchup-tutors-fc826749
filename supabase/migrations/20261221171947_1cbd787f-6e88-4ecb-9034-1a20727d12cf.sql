@@ -1,0 +1,1 @@
+ALTER POLICY "Students read own AI explanations" ON public.ai_quiz_explanations USING(user_id=(select auth.uid()));

@@ -54,6 +54,76 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_quiz_explanations: {
+        Row: {
+          chosen_index: number
+          content: string
+          created_at: string
+          id: string
+          question_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chosen_index: number
+          content?: string
+          created_at?: string
+          id?: string
+          question_id: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          chosen_index?: number
+          content?: string
+          created_at?: string
+          id?: string
+          question_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_quiz_explanations_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_tutor_usage: {
+        Row: {
+          action: string
+          created_at: string
+          id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       analytics_events: {
         Row: {
           created_at: string
@@ -1253,6 +1323,28 @@ export type Database = {
         }
         Relationships: []
       }
+      student_privacy_settings: {
+        Row: {
+          created_at: string
+          share_quiz_insights: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          share_quiz_insights?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          share_quiz_insights?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       subjects: {
         Row: {
           created_at: string
@@ -1870,6 +1962,48 @@ export type Database = {
           },
         ]
       }
+      tutor_student_briefs: {
+        Row: {
+          attempts_through: string | null
+          content: Json | null
+          created_at: string
+          id: string
+          status: string
+          student_id: string
+          tutor_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts_through?: string | null
+          content?: Json | null
+          created_at?: string
+          id?: string
+          status?: string
+          student_id: string
+          tutor_id: string
+          updated_at?: string
+        }
+        Update: {
+          attempts_through?: string | null
+          content?: Json | null
+          created_at?: string
+          id?: string
+          status?: string
+          student_id?: string
+          tutor_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tutor_student_briefs_tutor_id_fkey"
+            columns: ["tutor_id"]
+            isOneToOne: false
+            referencedRelation: "tutor_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1907,6 +2041,7 @@ export type Database = {
           provider: string
           provider_id: string
           provider_url: string | null
+          sort_order: number
           subject_id: string
           thumbnail_url: string | null
           title: string
@@ -1926,6 +2061,7 @@ export type Database = {
           provider: string
           provider_id: string
           provider_url?: string | null
+          sort_order: number
           subject_id: string
           thumbnail_url?: string | null
           title: string
@@ -1944,6 +2080,7 @@ export type Database = {
           provider?: string
           provider_id?: string
           provider_url?: string | null
+          sort_order?: number
           subject_id?: string
           thumbnail_url?: string | null
           title?: string
@@ -2040,6 +2177,22 @@ export type Database = {
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_referral_code_active: { Args: { p_code: string }; Returns: boolean }
+      reserve_ai_quiz_explanation: {
+        Args: {
+          p_chosen_index: number
+          p_question_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      reserve_ai_tutor_message: {
+        Args: { p_action: string; p_user_id: string }
+        Returns: Json
+      }
+      set_video_order: {
+        Args: { p_position: number; p_video_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       access_level: "free" | "premium"
